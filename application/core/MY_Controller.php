@@ -17,10 +17,9 @@ class MY_Controller extends CI_Controller
     public function __construct()
     {
         parent::__construct();
-        $this->jwt_key = $this->config->item('jwt_key'); // inisialisasi di sini
+        $this->jwt_key = $this->config->item('jwt_key');
         $cookie_domain = $this->config->item('cookie_domain');
         $sso_server = $this->config->item('sso_server');
-
         $this->load->model('ModelPresensi', 'model');
 
         if (!$this->session->userdata('logged_in')) {
@@ -35,40 +34,20 @@ class MY_Controller extends CI_Controller
             }
         }
 
-        # Cek kegiatan hari ini
-        if (!$this->session->userdata('agenda_checked')) {
+        # Cek kegiatan hari ini - cache 5 menit aja cukup
+        if (!$this->session->userdata('agenda_checked') || (time() - $this->session->userdata('agenda_checked') > 300)) {
             $queryKegiatan = $this->model->get_seleksi('ref_kegiatan', 'tanggal', date('Y-m-d'));
             $this->session->set_userdata('agenda_lainnya', $queryKegiatan->num_rows() > 0 ? '1' : '0');
             $this->session->set_userdata('agenda_checked', time());
         }
 
-        # Cek Data Aplikasi Ini
-        $this->model->cek_aplikasi($this->config->item('id_app'));
-
-        # Periksa apakah user login sebagai plh/plt atau bukan
-        $token_presensi = "plh/plt";
-        if (!$this->session->userdata('status_plh')) {
-            if (!$this->session->userdata('status_plt')) {
-                $params = [
-                    'tabel' => 'v_users',
-                    'kolom_seleksi' => 'userid',
-                    'seleksi' => $this->session->userdata("userid")
-                ];
-
-                $result = $this->apihelper->get('apiclient/get_data_seleksi', $params);
-
-                if ($result['status_code'] === 200 && $result['response']['status'] === 'success') {
-                    $user_data = $result['response']['data'][0];
-                    $token_presensi = $user_data['token'];
-                    $this->session->set_userdata('jabatan', $user_data['jabatan']);
-                    $this->session->set_userdata('pegawai_id', $user_data['pegawai_id']);
-                }
-            }
-        }
-
-        // 2. Ambil user & config CUKUP 1X, jangan 10x
+        // === SEMUA YANG BERAT MASUK SINI, CUMA JALAN 1X SEUMUR LOGIN ===
         if (!$this->session->userdata('sys_config_loaded')) {
-            // a. Ambil v_users sekali
+
+            $this->model->cek_aplikasi($this->config->item('id_app'));
+
+            // Ambil v_users CUMA 1X
+            $token_presensi = "plh/plt";
             if (!$this->session->userdata('status_plh') && !$this->session->userdata('status_plt')) {
                 $params = [
                     'tabel' => 'v_users',
@@ -80,42 +59,41 @@ class MY_Controller extends CI_Controller
                     $user_data = $result['response']['data'][0];
                     $this->session->set_userdata('jabatan', $user_data['jabatan']);
                     $this->session->set_userdata('pegawai_id', $user_data['pegawai_id']);
-                    $this->session->set_userdata('token_now', $user_data['token']);
+                    $token_presensi = $user_data['token'];
                 }
-            } else {
-                $this->session->set_userdata('token_now', $token_presensi);
             }
+            $this->session->set_userdata('token_now', $token_presensi);
 
-            // b. Ambil SEMUA sys_config SEKALI JALAN, bukan 9x
+            // Ambil sys_config CUMA 1X
             $params = ['tabel' => 'sys_config'];
             $resConfig = $this->apihelper->get('apiclient/get_data_tabel', $params);
             if ($resConfig['status_code'] === 200 && $resConfig['response']['status'] === 'success') {
                 $map = array_column($resConfig['response']['data'], 'value', 'id');
-                
                 $this->session->set_userdata([
-                    'ip_satker' => $map['34'],
-                    'mulai_apel_senin' => $map['30'],
-                    'selesai_apel_senin' => $map['31'],
-                    'mulai_apel_jumat' => $map['32'],
-                    'selesai_apel_jumat' => $map['33'],
-                    'mulai_istirahat' => $map['35'],
-                    'selesai_istirahat' => $map['36'],
-                    'mulai_istirahat_jumat' => $map['37'],
-                    'selesai_istirahat_jumat' => $map['38'],
+                    'ip_satker' => $map['34'] ?? '',
+                    'mulai_apel_senin' => $map['30'] ?? '',
+                    'selesai_apel_senin' => $map['31'] ?? '',
+                    'mulai_apel_jumat' => $map['32'] ?? '',
+                    'selesai_apel_jumat' => $map['33'] ?? '',
+                    'mulai_istirahat' => $map['35'] ?? '',
+                    'selesai_istirahat' => $map['36'] ?? '',
+                    'mulai_istirahat_jumat' => $map['37'] ?? '',
+                    'selesai_istirahat_jumat' => $map['38'] ?? '',
                 ]);
             }
-            $this->session->set_userdata('sys_config_loaded', true);
-        }
 
-        // Peran, cek kalau belum ada aja
-        if (!$this->session->userdata('peran')) {
             if (in_array($this->session->userdata('role'), ['super', 'validator_kepeg_satker', 'admin_satker'])) {
                 $this->session->set_userdata('peran', 'admin');
             } else {
                 $query = $this->model->get_seleksi2('role_presensi', 'userid', $this->session->userdata('userid'), 'hapus', '0');
                 $this->session->set_userdata('peran', $query->num_rows() > 0 ? $query->row()->role : '');
             }
+
+            $this->session->set_userdata('sys_config_loaded', true);
         }
+
+        $this->session->set_userdata('logged_in', TRUE);
+        session_write_close(); // <-- INI WAJIB BIAR GAK ANTRI
     }
 
     private function cek_token($token)
