@@ -1,3 +1,5 @@
+var sso_server = 'http://sso.ms-bandaaceh.local';
+
 $(function () {
     var ipLokal = config.ipServer;
     var mobile = config.isMobile;
@@ -16,27 +18,25 @@ $(function () {
             simpanPerangkat();
         } else if (token != token_cookies) {
             salahPerangkat();
-        } else if (ipLokal != ipKonek) {
+        } else if (ipLokal == ipKonek || ipKonek.startsWith('192.168.') || ipKonek.startsWith('127.0.0.')) {
             $.getJSON('get_status_pegawai', function (data) {
                 //console.log("Data dari server:", data);
                 if (data.status == '1') {
                     BukaModalLokasiMPP();
                 } else {
-                    salahJaringan();
+                    BukaModal();
                 }
             });
         } else {
-            BukaModal();
+            salahJaringan(ipKonek);
         }
     });
 
     $('#istirahat').on('click', async function () {
         cekToken();
         // Ambil IP koneksi (ipKonek) dari API
-        const ipKonek = await getIpKonek();
-        if (ipLokal != ipKonek) {
-            salahJaringan();
-        } else if (mobile != '1') {
+        const ipKonek = await getIpKonek(); 
+        if (mobile != '1') {
             salahModePerangkat();
         } else if (token == 'plh/plt') {
             notifPlh();
@@ -44,8 +44,10 @@ $(function () {
             simpanPerangkat();
         } else if (token != token_cookies) {
             salahPerangkat();
-        } else {
+        } else if (ipLokal == ipKonek || ipKonek.startsWith('192.168.')) {
             BukaModalIstirahat();
+        } else {
+            salahJaringan(ipKonek);
         }
     });
 
@@ -53,9 +55,7 @@ $(function () {
         cekToken();
         // Ambil IP koneksi (ipKonek) dari API
         const ipKonek = await getIpKonek();
-        if (ipLokal != ipKonek) {
-            salahJaringan();
-        } else if (mobile != '1') {
+        if (mobile != '1') {
             salahModePerangkat();
         } else if (token == 'plh/plt') {
             notifPlh();
@@ -63,9 +63,11 @@ $(function () {
             simpanPerangkat();
         } else if (token != token_cookies) {
             salahPerangkat();
+        } else if (ipLokal == ipKonek || ipKonek.startsWith('192.168.')) {
+            simpanApel();
         } else {
             //console.log("1");
-            simpanApel();
+            salahJaringan(ipKonek);
         }
     });
 
@@ -73,9 +75,7 @@ $(function () {
         cekToken();
         // Ambil IP koneksi (ipKonek) dari API
         const ipKonek = await getIpKonek();
-        if (ipLokal != ipKonek) {
-            salahJaringan();
-        } else if (mobile != '1') {
+        if (mobile != '1') {
             salahModePerangkat();
         } else if (token == 'plh/plt') {
             notifPlh();
@@ -83,8 +83,10 @@ $(function () {
             simpanPerangkat();
         } else if (token != token_cookies) {
             salahPerangkat();
+        } else if (ipLokal == ipKonek || ipKonek.startsWith('192.168.')) {
+            presensiLainnya();            
         } else {
-            presensiLainnya();
+            salahJaringan();
         }
     });
 
@@ -311,6 +313,39 @@ $(function () {
             }
         });
     });
+
+    $(document).off('submit', '#formPresensiHarian').on('submit', '#formPresensiHarian', function (e) {
+        e.preventDefault();
+        let form = this;
+        let formData = new FormData(form);
+
+        Swal.fire({
+            title: 'Menyimpan data...',
+            text: 'Silakan tunggu sebentar.',
+            imageUrl: 'assets/images/loader.gif',
+            imageWidth: 200,
+            showConfirmButton: false,
+            allowOutsideClick: false
+        });
+
+        $.ajax({
+            url: 'simpan_presensi',
+            type: 'POST',
+            data: formData,
+            contentType: false,
+            processData: false,
+            dataType: 'json',
+            success: function (res) {
+                Swal.close();
+                $('#tambah-modal').modal('hide');
+                notifikasi(res.message, res.success);
+            },
+            error: function () {
+                Swal.close();
+                notifikasi('Terjadi kesalahan saat mencari data.', 4);
+            }
+        });
+    });
 });
 
 function loadPage(page) {
@@ -347,21 +382,35 @@ function cekToken() {
     });
 }
 
-function getIpKonek() {
-    return fetch('https://api.ipify.org?format=json')
-        .then(response => response.json())
-        .then(data => data.ip)
-        .catch(error => {
-            console.error('Terjadi kesalahan:', error);
-            return null;
-        });
+async function getIpKonek() {
+    try {
+        const response = await fetch(
+            sso_server + '/api/get_ip',
+            {
+                method: 'GET',
+                cache: 'no-store'
+            }
+        );
+
+        if (!response.ok) {
+            throw new Error('HTTP Error: ' + response.status);
+        }
+
+        const data = await response.json();
+
+        return data.status ? data.ip : null;
+
+    } catch (error) {
+        console.error('Gagal mendapatkan IP:', error);
+        return null;
+    }
 }
 
-function salahJaringan() {
+function salahJaringan(a) {
     Swal.fire({
         icon: "error",
         title: "Oops...",
-        html: "<h5>Anda Mengakses Aplikasi Menggunakan Jaringan Lain<br><br>Silakan Presensi Menggunakan Jaringan Wifi Kantor</h5>",
+        html: "<h5>Anda Mengakses Aplikasi Menggunakan Jaringan Lain<br><br>Silakan Presensi Menggunakan Jaringan Wifi Kantor</h5>" + a,
         confirmButtonColor: "#8EC165"
     });
 }

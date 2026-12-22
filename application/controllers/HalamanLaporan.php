@@ -4,7 +4,7 @@ defined('BASEPATH') or exit('No direct script access allowed');
 /**
  * @property CI_Config $config
  * @property CI_Input $input
- * @property CI_Model $model
+ * @property ModelPresensi $model
  * @property CI_Encryption $encryption
  * @property CI_Session $session
  * @property CI_Form_validation $form_validation
@@ -31,7 +31,9 @@ class HalamanLaporan extends MY_Controller
         $bulan = DateTime::createFromFormat('F Y', $month);
         $konversi_bulan = $bulan->format('Y-m');
         $bulan_fix = $konversi_bulan . '-00';
+        session_start();
         $this->session->set_userdata("tanggal", $konversi_bulan);
+        session_write_close();
 
         $data['presensi'] = $this->model->all_pres_pengguna_bulan($this->session->userdata("userid"), $bulan_fix);
         $data['page'] = 'laporan_harian';
@@ -66,7 +68,9 @@ class HalamanLaporan extends MY_Controller
         $bulan = DateTime::createFromFormat('d F Y', $month);
         $konversi_bulan = $bulan->format('Y-m-d');
         //die(var_dump($konversi_bulan));
+        session_start();
         $this->session->set_userdata("tanggal", $konversi_bulan);
+        session_write_close();
 
         $data['hakim'] = $this->model->pres_hakim_bulan($konversi_bulan);
         $data['cakim'] = $this->model->pres_cakim_bulan($konversi_bulan);

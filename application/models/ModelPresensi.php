@@ -291,7 +291,7 @@ class ModelPresensi extends CI_Model
 
         $today = $this->db->escape($tgl);
         $presensi = $this->db
-            ->where('DATE(tgl)', $today)
+            ->where('DATE(tgl)', $tgl)
             ->where_in('userid', $user_ids)
             ->get('register_presensi')
             ->result_array();
@@ -347,7 +347,7 @@ class ModelPresensi extends CI_Model
 
         $today = $this->db->escape($tgl);
         $presensi = $this->db
-            ->where('DATE(tgl)', $today)
+            ->where('DATE(tgl)', $tgl)
             ->where_in('userid', $user_ids)
             ->get('register_presensi')
             ->result_array();
@@ -403,7 +403,7 @@ class ModelPresensi extends CI_Model
 
         $today = $this->db->escape($tgl);
         $presensi = $this->db
-            ->where('DATE(tgl)', $today)
+            ->where('DATE(tgl)', $tgl)
             ->where_in('userid', $user_ids)
             ->get('register_presensi')
             ->result_array();
@@ -459,7 +459,7 @@ class ModelPresensi extends CI_Model
 
         $today = $this->db->escape($tgl);
         $presensi = $this->db
-            ->where('DATE(tgl)', $today)
+            ->where('DATE(tgl)', $tgl)
             ->where_in('userid', $user_ids)
             ->get('register_presensi')
             ->result_array();
@@ -515,7 +515,7 @@ class ModelPresensi extends CI_Model
 
         $today = $this->db->escape($tgl);
         $presensi = $this->db
-            ->where('DATE(tgl)', $today)
+            ->where('DATE(tgl)', $tgl)
             ->where_in('userid', $user_ids)
             ->get('register_presensi')
             ->result_array();

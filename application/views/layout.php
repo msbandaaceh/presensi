@@ -332,7 +332,7 @@
     <div class="modal fade" id="tambah-modal" data-backdrop="static">
         <div class="modal-dialog modal-md">
             <div class="modal-content modal-col-green">
-                <form method="POST" id="formSM" action="<?= site_url('simpan_presensi') ?>">
+                <form method="POST" id="formPresensiHarian">
                     <div class="modal-header">
                         <h5 class="modal-title">Presensi Online</h5>
                     </div>
@@ -351,12 +351,14 @@
                                 </div>
                             </div>
 
+                            <!--
                             <div class="row g-2 mb-3">
                                 <div class="col" style="display: grid; place-items: center;">
                                     <div id="map" style="height:250px;"></div><br />
                                     <div id="ket_map" class="text-center"></div><br />
                                 </div>
                             </div>
+                            -->
 
                             <div class="row g-2">
                                 <div class="col" style="display: grid; place-items: center;">

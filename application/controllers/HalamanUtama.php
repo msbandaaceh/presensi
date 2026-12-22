@@ -160,14 +160,18 @@ class HalamanUtama extends MY_Controller
                 $data['kegiatan_mendatang'] = $query_kegiatan->result();
             } elseif ($halaman == 'laporan_harian') {
                 $data['presensi'] = $this->model->all_pres_pengguna($this->session->userdata("userid"));
+                session_start();
                 $this->session->set_userdata("tanggal", date("Y-m"));
+                session_write_close();
             } elseif ($halaman == 'laporan_satker') {
                 $data['hakim'] = $this->model->pres_hakim_now();
                 $data['cakim'] = $this->model->pres_cakim_now();
                 $data['pns'] = $this->model->pres_pns_now();
                 $data['pppk'] = $this->model->pres_pppk_now();
                 $data['honor'] = $this->model->pres_honor_now();
+                session_start();
                 $this->session->set_userdata("tanggal", date("Y-m-d"));
+                session_write_close();
             } elseif ($halaman == 'laporan_apel') {
                 $data['apel'] = $this->model->register_apel();
             } elseif ($halaman == 'laporan_kegiatan') {
@@ -605,7 +609,9 @@ class HalamanUtama extends MY_Controller
                     'samesite' => 'Lax', // atau 'Strict'
                 ]
             );
+            session_start();
             $this->session->set_userdata("token_now", $token);
+            session_write_close();
 
             echo json_encode(
                 array(
@@ -628,111 +634,42 @@ class HalamanUtama extends MY_Controller
         $jam = $this->input->post('jam_absen');
         $userid = $this->session->userdata("userid");
         $fullname = $this->session->userdata('fullname');
-        $id_jabatan = $this->session->userdata('id_jabatan');
         $jamSekarang = strtotime($jam);
         $jamTengahHari = strtotime('12:00:00');
-        $batasKemarin = strtotime("16:30:00");
 
         $cekPresensi = $this->model->get_presensi_pengguna_hari_ini($userid);
-        $cekPresensiKemarin = $this->model->get_presensi_pengguna_kemarin($userid);
 
         if ($cekPresensi) { // If already checked in today
-            if ($id_jabatan == '31') {
-                if (strtotime($cekPresensi->masuk) >= $batasKemarin) { // After 12:00 PM
-                    $querySimpan = 2;
-                } else {
-                    if ($jamSekarang <= $jamTengahHari) { // Before 12:00 PM
-                        $querySimpan = 2;
-                    } else { // After 12:00 PM, check out
-                        $id = $cekPresensi->id;
-                        $dataPengguna = array(
-                            'pulang' => $jam,
-                            'modified_by' => $fullname,
-                            'modified_on' => date('Y-m-d H:i:s')
-                        );
-                        $querySimpan = $this->model->simpan_pulang($dataPengguna, $id);
-                    }
-                }
-            } else {
-                if ($jamSekarang <= $jamTengahHari) { // Before 12:00 PM
-                    $querySimpan = 2;
-                } else { // After 12:00 PM, check out
-                    $id = $cekPresensi->id;
-                    $dataPengguna = array(
-                        'pulang' => $jam,
-                        'modified_by' => $fullname,
-                        'modified_on' => date('Y-m-d H:i:s')
-                    );
-                    $querySimpan = $this->model->simpan_pulang($dataPengguna, $id);
-                }
+            if ($jamSekarang <= $jamTengahHari) { // Before 12:00 PM
+                $querySimpan = 2;
+            } else { // After 12:00 PM, check out
+                $id = $cekPresensi->id;
+                $dataPengguna = array(
+                    'pulang' => $jam,
+                    'modified_by' => $fullname,
+                    'modified_on' => date('Y-m-d H:i:s')
+                );
+                $querySimpan = $this->model->simpan_pulang($dataPengguna, $id);
             }
         } else { // If not checked in today
-            if ($id_jabatan == '31') { //untuk satpam
-                if ($jamSekarang < $jamTengahHari) {
-                    //jam pagi
-                    if ($cekPresensiKemarin != 0 && strtotime($cekPresensiKemarin->masuk) > $batasKemarin) {
-                        if ($cekPresensiKemarin != 0 && $cekPresensiKemarin->pulang == NULL) {
-                            // Security guard and checked in after 4:30 PM yesterday
-                            $id = $cekPresensiKemarin->id;
-                            $dataPengguna = array(
-                                'pulang' => $jam,
-                                'modified_by' => $fullname,
-                                'ket' => 'Piket Malam',
-                                'modified_on' => date('Y-m-d H:i:s')
-                            );
-                            $querySimpan = $this->model->simpan_pulang($dataPengguna, $id);
-                        } else {
-                            $dataPengguna = array(
-                                'userid' => $userid,
-                                'masuk' => $jam,
-                                'tgl' => date('Y-m-d'),
-                                'created_by' => $this->session->userdata('fullname'),
-                                'created_on' => date('Y-m-d H:i:s')
-                            );
-                            $querySimpan = $this->model->simpan_masuk($dataPengguna, $userid);
-                        }
-                    } else {
-                        $dataPengguna = array(
-                            'userid' => $userid,
-                            'masuk' => $jam,
-                            'tgl' => date('Y-m-d'),
-                            'created_by' => $this->session->userdata('fullname'),
-                            'created_on' => date('Y-m-d H:i:s')
-                        );
-                        $querySimpan = $this->model->simpan_masuk($dataPengguna, $userid);
-                    }
-                } else {
-                    //jam siang
-                    $dataPengguna = array(
-                        'userid' => $userid,
-                        'masuk' => $jam,
-                        'tgl' => date('Y-m-d'),
-                        'created_by' => $this->session->userdata('fullname'),
-                        'created_on' => date('Y-m-d H:i:s')
-                    );
-                    $querySimpan = $this->model->simpan_masuk($dataPengguna, $userid);
-                }
-
-            } else {
-                if ($jamSekarang <= $jamTengahHari) { // Before 12:00 PM
-                    $dataPengguna = array(
-                        'userid' => $userid,
-                        'masuk' => $jam,
-                        'tgl' => date('Y-m-d'),
-                        'created_by' => $this->session->userdata('fullname'),
-                        'created_on' => date('Y-m-d H:i:s')
-                    );
-                } else { // After 12:00 PM
-                    $dataPengguna = array(
-                        'userid' => $userid,
-                        'pulang' => $jam,
-                        'tgl' => date('Y-m-d'),
-                        'created_by' => $this->session->userdata('fullname'),
-                        'created_on' => date('Y-m-d H:i:s')
-                    );
-                }
-                $querySimpan = $this->model->simpan_masuk($dataPengguna, $userid);
+            if ($jamSekarang <= $jamTengahHari) { // Before 12:00 PM
+                $dataPengguna = array(
+                    'userid' => $userid,
+                    'masuk' => $jam,
+                    'tgl' => date('Y-m-d'),
+                    'created_by' => $this->session->userdata('fullname'),
+                    'created_on' => date('Y-m-d H:i:s')
+                );
+            } else { // After 12:00 PM
+                $dataPengguna = array(
+                    'userid' => $userid,
+                    'pulang' => $jam,
+                    'tgl' => date('Y-m-d'),
+                    'created_by' => $this->session->userdata('fullname'),
+                    'created_on' => date('Y-m-d H:i:s')
+                );
             }
+            $querySimpan = $this->model->simpan_masuk($dataPengguna, $userid);
         }
 
         if ($querySimpan == 1) {
@@ -750,16 +687,17 @@ class HalamanUtama extends MY_Controller
                 ]
             );
 
-            $this->session->set_flashdata('info', '1');
-            $this->session->set_flashdata('pesan_sukses', 'Presensi Berhasil Di Simpan');
+            $info = '1';
+            $pesan = 'Presensi Berhasil Di Simpan';
         } elseif ($querySimpan == 2) {
-            $this->session->set_flashdata('info', '2');
-            $this->session->set_flashdata('pesan_gagal', 'Anda Sudah Presensi Kedatangan Hari ini</br>Ngapain Presensi Lagi ?');
+            $info = '2';
+            $pesan = 'Anda Sudah Presensi Kedatangan Hari ini. Ngapain Presensi Lagi ?';
         } else {
-            $this->session->set_flashdata('info', '3');
-            $this->session->set_flashdata('pesan_gagal', 'Presensi Gagal Simpan, Silakan Ulangi Lagi');
+            $info = '3';
+            $pesan = 'Presensi Gagal Simpan, Silakan Ulangi Lagi';
         }
-        redirect('/');
+
+        echo json_encode(['success' => $info, 'message' => $pesan]);
     }
 
     public function simpan_istirahat()
@@ -950,7 +888,7 @@ class HalamanUtama extends MY_Controller
 
         $users = $this->apihelper->get('apiclient/get_data_seleksi', $params);
         if ($users['status_code'] == '200' && $users['response']['status'] == 'success') {
-            $data['status'] = '1';
+            $data['status'] = $users['response']['data'][0]['status'];
         } else {
             $data['status'] = '2';
         }
