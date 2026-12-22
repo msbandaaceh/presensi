@@ -32,6 +32,16 @@ class MY_Controller extends CI_Controller
                 setcookie('redirect_to', urlencode($redirect_url), time() + 300, "/", $cookie_domain);
                 redirect($sso_server . 'login');
             }
+        } elseif (!$this->session->userdata('userid')) {
+            // Session ada (logged_in=TRUE) tapi data user belum lengkap.
+            // Bisa terjadi bila refresh SSO gagal / revoke paksa meninggalkan
+            // session separuh. Isi ulang dari introspect SSO; bila token
+            // tidak valid, biarkan _sso_enter_session / _sso_forced_logout
+            // (dipanggil cek_token) mengambil alih.
+            $token = $this->input->cookie('sso_token');
+            if ($token) {
+                $this->cek_token($token);
+            }
         }
 
         # Cek kegiatan hari ini - cache 5 menit aja cukup
@@ -98,22 +108,115 @@ class MY_Controller extends CI_Controller
 
     private function cek_token($token)
     {
-        $cookie_domain = $this->config->item('sso_server');
-        $sso_api = $cookie_domain . "api/cek_token?sso_token={$token}";
-        $response = file_get_contents($sso_api);
-        $data = json_decode($response, true);
+        $result = $this->apihelper->introspect('api/cek_token', $token);
+        $data = is_array($result['response']) ? $result['response'] : [];
 
-        if ($data['status'] == 'success') {
-            $this->session->set_userdata([
-                'logged_in' => TRUE,
-                'userid' => $data['user']['userid'],
-                'status_plh' => $data['user']['status_plh'],
-                'status_plt' => $data['user']['status_plt']
-            ]);
-            redirect(current_url());
-        } else {
-            redirect($cookie_domain . 'login');
+        if (is_array($data) && $data['status'] == 'success') {
+            $this->_sso_enter_session($data['user']);
+            return;
         }
+
+        // Token gagal. Tier 2: bedakan penyebab.
+        $status = is_array($data) ? ($data['status'] ?? '') : '';
+
+        if ($status == 'failed') {
+            $this->_sso_try_refresh();
+            return;
+        }
+
+        if ($status == 'revoked' || $status == 'blocked') {
+            $this->_sso_forced_logout();
+            return;
+        }
+
+        $this->_sso_goto_login();
+    }
+
+    private function _sso_enter_session($user)
+    {
+        $needRedirect = !$this->session->userdata('userid')
+            || $this->session->userdata('userid') != $user['userid'];
+
+        $this->session->set_userdata([
+            'logged_in' => TRUE,
+            'userid' => $user['userid'],
+            'status_plh' => $user['status_plh'],
+            'status_plt' => $user['status_plt']
+        ]);
+
+        // Redirect hanya saat first-time masuk dari SSO (userid belum ada di
+        // session, atau berganti setelah refresh/revoke). Bila session sudah
+        // valid dan hanya perlu diisi ulang (mis. setelah refresh token
+        // sukses, atau session separuh), jangan paksa 302 — biarkan request
+        // asli berlanjut, tidak ada kehilangan state, dan tidak ada
+        // double-fetch.
+        if ($needRedirect) {
+            redirect(current_url());
+        }
+    }
+
+    private function _sso_try_refresh()
+    {
+        $refreshCookie = $this->input->cookie('sso_refresh_token');
+        if (empty($refreshCookie)) {
+            $this->_sso_goto_login();
+            return;
+        }
+
+        $res = $this->apihelper->refresh($refreshCookie);
+        $resp = $res['response'];
+
+        if (is_array($resp) && $resp['status'] == 'success' && !empty($resp['access'])) {
+            $this->_set_sso_cookies($resp);
+            $retry = $this->apihelper->introspect('api/cek_token', $resp['access']);
+            $data = is_array($retry['response']) ? $retry['response'] : [];
+            if (is_array($data) && $data['status'] == 'success') {
+                $this->_sso_enter_session($data['user']);
+                return;
+            }
+        }
+
+        $this->_sso_forced_logout();
+    }
+
+    private function _sso_forced_logout()
+    {
+        $userid = $this->session->userdata('userid');
+        if ($userid) {
+            $this->apihelper->revoke($userid, 'logout');
+        }
+        $this->session->sess_destroy();
+        $this->_clear_sso_cookies();
+        $this->_sso_goto_login();
+    }
+
+    private function _sso_goto_login()
+    {
+        $sso_server = $this->config->item('sso_server');
+        $redirect_url = current_url();
+        setcookie('redirect_to', urlencode($redirect_url), time() + 300, '/', $this->config->item('cookie_domain'));
+        redirect($sso_server . 'login');
+    }
+
+    private function _set_sso_cookies($resp)
+    {
+        $cookie_domain = $this->config->item('cookie_domain');
+        $accessExp = isset($resp['expires_in']) ? (int) $resp['expires_in'] : 900;
+        setcookie('sso_token', $resp['access'], [
+            'expires' => time() + $accessExp, 'path' => '/', 'domain' => $cookie_domain,
+            'httponly' => true, 'samesite' => 'Lax',
+        ]);
+        setcookie('sso_refresh_token', $resp['refresh'], [
+            'expires' => time() + 86400 * 8, 'path' => '/', 'domain' => $cookie_domain,
+            'httponly' => true, 'samesite' => 'Strict',
+        ]);
+    }
+
+    private function _clear_sso_cookies()
+    {
+        $cookie_domain = $this->config->item('cookie_domain');
+        setcookie('sso_token', '', time() - 300, '/', $cookie_domain);
+        setcookie('sso_refresh_token', '', time() - 300, '/', $cookie_domain);
     }
 
     private function get_config_value($seleksi)

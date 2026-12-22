@@ -483,8 +483,8 @@
     <script src="<?= site_url('assets/plugins/bootstrap/js/bootstrap.js') ?>"></script>
 
     <!-- Plugin tambahan (boleh defer) -->
-    <script src="<?= site_url('assets/plugins/bootstrap-select/js/bootstrap-select.js') ?>"></script>
-    <script src="<?= site_url('assets/plugins/jquery-slimscroll/jquery.slimscroll.js') ?>"></script>
+    <script src="<?= site_url('assets/plugins/bootstrap-select/js/bootstrap-select.js') ?>" defer></script>
+    <script src="<?= site_url('assets/plugins/jquery-slimscroll/jquery.slimscroll.js') ?>" defer></script>
     <script src="<?= site_url('assets/plugins/node-waves/waves.js') ?>" defer></script>
     <script src="<?= site_url('assets/plugins/jquery-countto/jquery.countTo.js') ?>" defer></script>
     <script src="<?= site_url('assets/plugins/momentjs/moment.js') ?>" defer></script>
@@ -515,7 +515,7 @@
     <script src="<?= site_url('assets/plugins/datatables-buttons/js/buttons.colVis.min.js') ?>" defer></script>
 
     <script src="assets/plugins/sweetalert2/sweetalert2.all.min.js" defer></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/Turf.js/6.5.0/turf.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Turf.js/6.5.0/turf.min.js" defer></script>
 
     <?php
     if ($this->session->flashdata('info')) {
@@ -563,6 +563,16 @@
     </script>
 
     <script src="<?= site_url('assets/js/presensi.js') ?>" defer></script>
+    
+    <script type="application/json" data-sso-idle-cfg>
+        {
+            "cekUrl": "<?= site_url('cek_token') ?>",
+                "keluarUrl": "<?= site_url('keluar') ?>",
+                    "idleMin": 27,
+                        "accessMin": 30
+        }
+    </script>
+    <script src="<?= site_url('assets/js/sso_idle.js') ?>"></script>
     <!-- Place this tag in your head or just before your close body tag. -->
     <script async defer src="https://buttons.github.io/buttons.js"></script>
 
