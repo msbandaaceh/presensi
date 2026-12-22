@@ -555,6 +555,7 @@
 
     <script type="text/javascript">
         var config = {
+            ssoServer: '<?= $this->config->item('sso_server') ?>',
             ipServer: '<?= $this->session->userdata('ip_satker') ?>',
             isMobile: '<?= $this->agent->is_mobile() ?>',
             tokenNow: '<?= $this->session->userdata("token_now") ?>',

@@ -1,4 +1,4 @@
-var sso_server = 'http://sso.ms-bandaaceh.local';
+var sso_server = config.ssoServer;
 
 $(function () {
     var ipLokal = config.ipServer;
